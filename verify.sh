@@ -25,15 +25,16 @@ check "security headers: nosniff and X-Frame-Options"        bash -c "h=\$(curl 
 check "the Server header does not leak the Nginx version"    bash -c "! curl -sI --max-time 3 http://clippy.test/healthz | grep -i '^server:' | grep -q '/'"
 
 echo "== Failure =="
+info() { local d="$1"; shift; if "$@" >/dev/null 2>&1; then echo "INFO  yes: $d"; else echo "INFO  not yet: $d"; fi; }
 $I stop a; sleep 1
 check "one instance down: users still get 200 every time"    bash -c "for i in \$(seq 8); do [ \"\$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://clippy.test/healthz)\" = 200 ] || exit 1; done"
 $I stop b; sleep 1
 check "both down: a 502/503/504 comes back"                   bash -c "c=\$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://clippy.test/healthz); [[ \$c =~ ^50[234]\$ ]]"
-check "...with YOUR error page, not the default Nginx one"    bash -c "b=\$(curl -s --max-time 5 http://clippy.test/healthz); [ \${#b} -gt 40 ] && ! grep -qi '<center>' <<< \"\$b\" && ! grep -qi 'nginx' <<< \"\$b\""
+info "(optional 3.2) YOUR error page, not the default Nginx one"    bash -c "b=\$(curl -s --max-time 5 http://clippy.test/healthz); [ \${#b} -gt 40 ] && ! grep -qi '<center>' <<< \"\$b\" && ! grep -qi 'nginx' <<< \"\$b\""
 restore
 
-echo "== Protection =="
-check "a flood gets 429 Too Many Requests, normal calls still get 200" bash -c "sleep 2; c=\$(for i in \$(seq 60); do curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 http://clippy.test/healthz; done | sort | uniq -c); grep -q ' 429' <<< \"\$c\" && grep -q ' 200' <<< \"\$c\""
+echo "== Protection (optional 3.3: INFO only, never a failure) =="
+info "a flood gets 429 Too Many Requests, normal calls still get 200" bash -c "sleep 2; c=\$(for i in \$(seq 60); do curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 http://clippy.test/healthz; done | sort | uniq -c); grep -q ' 429' <<< \"\$c\" && grep -q ' 200' <<< \"\$c\""
 
 echo
 if [ "$failn" -eq 0 ]; then echo "ALL CHECKS PASSED ($pass/$pass)"; else echo "$failn check(s) failed, $pass passed"; fi

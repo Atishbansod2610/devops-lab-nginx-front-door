@@ -173,7 +173,7 @@ A server block that only redirects needs three lines inside: `listen 80;`, `serv
 > for i in $(seq 10); do curl -s http://clippy.test/healthz; echo; done
 > ```
 >
-> Save the output for your submission. What is the default balancing method? (You will see A and B take turns, roughly `a b a b`. Nginx runs several worker processes and each takes turns on its own, so the pattern is not always perfect.)
+> What is the default balancing method? (You will see A and B take turns, roughly `a b a b`. Nginx runs several worker processes and each takes turns on its own, so the pattern is not always perfect.)
 
 > **Checkpoint** After step 4, `curl -i http://www.clippy.test/stats` starts with `HTTP/1.1 301 Moved Permanently` and has a `Location: http://clippy.test/stats` header.
 
@@ -189,7 +189,10 @@ A server block that only redirects needs three lines inside: `listen 80;`, `serv
 
 ---
 
-## Part 3 - Break it (three experiments)
+## Part 3 - Break it (one experiment, and two optional ones)
+
+> [!TIP]
+> 3.1 is required. 3.2 (your own error page) and 3.3 (the rate limit) are optional: if your time is short, skip to Part 4. `verify.sh` shows them as `INFO` lines, and they never make it fail.
 
 ### 3.1 One server dies
 
@@ -202,7 +205,7 @@ sudo /var/lib/clippy-lab/instance.sh stop a
 for i in $(seq 10); do curl -s -o /dev/null -w '%{http_code} ' http://clippy.test/healthz; done; echo
 ```
 
-`-o /dev/null -w '%{http_code} '` throws the page away and prints only the status code. Look at the error log in your second terminal while it happens. You should find a line like this (copy it for your submission):
+`-o /dev/null -w '%{http_code} '` throws the page away and prints only the status code. Look at the error log in your second terminal while it happens. You should find a line like this:
 
 ```text
 [error] 12112#12112: *41 connect() failed (111: Connection refused) while connecting to upstream, client: 127.0.0.1, server: clippy.test, request: "GET /healthz HTTP/1.1", upstream: "http://127.0.0.1:8001/healthz", host: "clippy.test"
@@ -210,7 +213,7 @@ for i in $(seq 10); do curl -s -o /dev/null -w '%{http_code} ' http://clippy.tes
 
 Which directives let Nginx notice and skip the dead server? Add them at the Part 3.1 `TODO`s: `max_fails` and `fail_timeout` go at the end of each `server` line in the upstream block (for example `server 127.0.0.1:8001 max_fails=1 fail_timeout=5s;`), and `proxy_next_upstream error timeout http_502;` in the `location`. Run the loop, then the 10 requests again: every answer should be `200`. Start A again afterwards: `sudo /var/lib/clippy-lab/instance.sh start a`.
 
-### 3.2 Everything dies
+### 3.2 (optional) Everything dies
 
 Stop **both** instances and call the site:
 
@@ -248,7 +251,7 @@ location = /maintenance.html {
 
 Run the loop and call the site again: still a 502 status (that is honest), but with your page. Start both instances again.
 
-### 3.3 The bot
+### 3.3 (optional) The bot
 
 A scraper hammers the site. Add a rate limit of **5 requests per second per client IP**, with a `burst`, and make rejected requests return **429** (Too Many Requests).
 
@@ -290,9 +293,9 @@ You should see a mix: some `200`, most `429`.
 127.0.0.1 - - [30/Nov/2026:08:27:06 +0000] "GET /healthz HTTP/1.1" 429 162 "-" "curl/8.5.0"
 ```
 
-Name each field: client address, time, request, status, size in bytes, referrer, user agent. How many 429 lines does your flood have?
+Name each field: client address, time, request, status, size in bytes, referrer, user agent. If you did 3.3, how many 429 lines does your flood have?
 
-2. In `error.log`, find the exact line that appeared when instance A died (`grep "connect() failed" /var/log/nginx/error.log | head -1`). Copy it for your submission.
+2. In `error.log`, find the exact line that appeared when instance A died (`grep "connect() failed" /var/log/nginx/error.log | head -1`). What does each part of it tell you?
 3. Count requests by status code: `awk '{print $9}' /var/log/nginx/access.log | sort | uniq -c`. (`$9` is the ninth field of each line, the status.)
 
 ---
@@ -303,22 +306,14 @@ Name each field: client address, time, request, status, size in bytes, referrer,
 sudo ./verify.sh
 ```
 
-It stops your backends and floods your site on purpose to test the promises, then restores everything. Each line starts with `PASS` or `FAIL` and says what must be true, for example `FAIL  security headers: nosniff and X-Frame-Options`. Keep going until it ends with **ALL CHECKS PASSED (12/12)**.
-
----
-
-## Level up (optional)
-
-- **Health-aware balancing.** Try `least_conn` and weights (`weight=3`). When is each useful?
-- **Caching.** Add `proxy_cache` for `/stats` for 5 seconds. What do you gain, what could go wrong?
-- **TLS.** Generate a self-signed certificate with `openssl` and add a `listen 443 ssl` server. Where would Let's Encrypt fit in a real deployment?
+It stops your backends and floods your site on purpose to test the promises, then restores everything. Each line starts with `PASS` or `FAIL` and says what must be true, for example `FAIL  security headers: nosniff and X-Frame-Options`. Keep going until it ends with **ALL CHECKS PASSED (10/10)**. The two `INFO` lines are the optional 3.2 and 3.3.
 
 <!-- teardown:start (generated by labs.py, do not edit) -->
 ## Tear down (mandatory)
 
-Resources left behind cost money, keep doors open and pollute the next lab. Removing what you created is part of the job, so it is part of the submission: **you must prove it is gone**.
+Leftovers keep doors open and pollute the next lab. Removing what you created is part of the job: **prove it is gone**.
 
-Do this **last**, after you have pasted your `verify` output into `SUBMISSION.md` (once you tear down, the lab can no longer be verified).
+Do this **last**, after `verify.sh` is green and your files are pushed (once you tear down, the lab can no longer be verified).
 
 1. Run `sudo ./teardown.sh`. It stops both Clippy instances and removes your site from Nginx, the error page, the `/etc/hosts` entries and the `clippy` user. (Nginx itself stays installed.)
 
@@ -328,25 +323,15 @@ Then run the proof:
 sudo ./verify-teardown.sh
 ```
 
-It prints a list of checks and must end with **TEARDOWN VERIFIED**. If it reports leftovers, remove them and run it again. Paste the full output in your submission.
+It prints a list of checks and must end with **TEARDOWN VERIFIED**. If it reports leftovers, remove them and run it again.
 <!-- teardown:end -->
 
 <!-- submission:start (generated by labs.py, do not edit) -->
 ## Submission
 
-Answer the questions in `SUBMISSION.md` in **your fork** (paste output in code blocks where asked), push, then submit the **URL of your fork**.
-
-**Files to commit**
+Commit and push these files to **your fork**, then submit the **URL of your fork**:
 
 - `clippy.conf`: your Nginx site configuration, committed to the repo
 
-**Questions to answer**
-
-1. Paste the output of 10 requests to `/healthz` and explain how you know the load is being shared. What is the default balancing method and how would you change it?
-2. You stopped one instance. Paste what the client saw and what the Nginx error log said. Which Nginx directives made failover possible?
-3. You stopped both instances. What does the user see now, and why is a custom error page better than the default 502?
-4. Explain what `limit_req` did when you flooded the site. Why is the status code 429 better than 503 here?
-5. What is the difference between a forward proxy and a reverse proxy? Where does TLS termination (decrypting HTTPS) usually happen and why? (Look both up: the Nginx lesson of today is a good start.)
-6. Paste the output of `sudo ./verify.sh`. It must end with **ALL CHECKS PASSED**.
-7. **Tear down.** Paste the output of `sudo ./verify-teardown.sh`. It must end with **TEARDOWN VERIFIED**.
+Open the **Actions** tab of your fork to see the Lab check. Your instructor reads your files and may ask you to explain any line.
 <!-- submission:end -->
