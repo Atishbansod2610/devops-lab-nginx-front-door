@@ -21,28 +21,88 @@ Marketing launches Clippy on Monday with a campaign that will send real traffic.
 > - Break the backends on purpose and watch what users see
 > - Read the logs like an operator
 
-**Time:** 60-75 min | **Cost:** free | **You need:** your Ubuntu environment with `sudo`. `sudo ./teardown.sh` removes the lab.
+**Time:** 90 min | **Cost:** free | **You need:** your Ubuntu environment with `sudo`. `sudo ./teardown.sh` removes the lab.
+
+> [!NOTE]
+> **New to web servers?** You will build one configuration file, `clippy.conf`, in small steps. Step 1 is already done in the file as a working example, and every other step has its place marked with a `TODO` comment. After each step you install the file, test it, and watch the result with `curl`. Hints are hidden behind "Show a hint"; open them when you are stuck.
+
+---
+
+## Before you start: what a reverse proxy does
+
+Clippy runs twice on your machine, as **instance A** (port 8001) and **instance B** (port 8002). Customers must not talk to them directly. **Nginx** stands in front, on the normal web port 80, and forwards each request:
+
+```text
+curl http://clippy.test  ->  Nginx :80  ->  instance A :8001
+                                        ->  instance B :8002
+```
+
+That middle box is a **reverse proxy**. Because every request passes through it, Nginx can spread the load, hide a dead instance, add security headers, show a friendly error page and slow down bots, without changing a line of Clippy.
+
+**Nginx files** on Ubuntu:
+
+| Path | What it is |
+|------|------------|
+| `/etc/nginx/nginx.conf` | the main file. It `include`s the others |
+| `/etc/nginx/sites-available/` | site configurations you have written |
+| `/etc/nginx/sites-enabled/` | links to the sites that are switched on |
+| `/var/log/nginx/access.log` | one line per request |
+| `/var/log/nginx/error.log` | what went wrong, and why |
+
+**Grammar of a config file:** every setting ends with `;`, a block groups settings between `{` and `}`, a comment starts with `#`. A missing `;` is the most common mistake, and `sudo nginx -t` finds it for you.
+
+**Reading answers with curl:** `curl URL` prints the body; `curl -i URL` also prints the status line and the headers; `curl -s` hides the progress bar.
 
 ---
 
 ## Part 0 - Set the scene
 
-Fork this repository, clone your fork, and run:
+Fork this repository, clone your fork, go into its folder and run the setup (it installs Nginx and Clippy, one or two minutes):
 
 ```bash
+cd devops-lab-nginx-front-door
 sudo ./setup.sh
 ```
 
-It installs Nginx and starts **two Clippy instances**: A on `127.0.0.1:8001` and B on `127.0.0.1:8002`. Each reports its own name in `/healthz`, so you can see who answered. It also maps `clippy.test` and `www.clippy.test` to your machine. Nginx is installed with **no site configured**.
+It ends with:
+
+```text
+Instance A: {"status":"ok","version":"instance-a","uptime_seconds":2.86}
+Instance B: {"status":"ok","version":"instance-b","uptime_seconds":2.88}
+
+Nginx is installed and has no site configured. Open README.md and start Part 1.
+```
+
+Each instance reports its own name in `version`, so you can always see who answered. The setup also made the names `clippy.test` and `www.clippy.test` point at your machine.
 
 ---
 
 ## Part 1 - Recon
 
-1. `curl localhost:8001/healthz` and `curl localhost:8002/healthz`. Which `version` does each return?
-2. `curl -i http://clippy.test/healthz`. What do you get from Nginx today? Where does that page come from? (`ls /etc/nginx/sites-enabled/`, `sudo nginx -T | head -50`)
-3. Look at the layout: `/etc/nginx/nginx.conf`, `sites-available/`, `sites-enabled/`, `conf.d/`. Which file is read first and which includes the others?
-4. Where are the logs? (`ls /var/log/nginx`). Open a second terminal and run `sudo tail -f /var/log/nginx/access.log /var/log/nginx/error.log`. Leave it running.
+1. Call each instance directly:
+
+```bash
+curl localhost:8001/healthz
+curl localhost:8002/healthz
+```
+
+Which `version` does each return?
+
+2. Now call the site the way a customer would:
+
+```bash
+curl -i http://clippy.test/healthz
+```
+
+You get `curl: (7) Failed to connect to clippy.test port 80`: Nginx is installed but has no site, so nothing answers on port 80 yet. Confirm it: `ls /etc/nginx/sites-enabled/` is empty.
+
+3. Look at the layout from the table above: `cat /etc/nginx/nginx.conf | grep include`. Which file is read first and which ones does it pull in?
+
+4. Open a second terminal (Windows Terminal `Ctrl+Shift+T`, Mac Terminal `Cmd+T`, then your Ubuntu environment) and follow both logs. Leave it running for the whole lab:
+
+```bash
+sudo tail -f /var/log/nginx/access.log /var/log/nginx/error.log
+```
 
 > **Think** Why put Nginx in front instead of exposing Clippy on port 80 directly? List three things Nginx can do that Clippy's own server should not.
 
@@ -50,7 +110,9 @@ It installs Nginx and starts **two Clippy instances**: A on `127.0.0.1:8001` and
 
 ## Part 2 - Build the front door
 
-Write your configuration in `clippy.conf` (in this repo), then install it:
+Open `clippy.conf` (in this repo) in your editor and read it: the comments explain every line. **Step 1 is already done**: it sends every request for `clippy.test` to instance A.
+
+**Install and test it.** This is your loop for the whole lab. Run it after every change:
 
 ```bash
 sudo cp clippy.conf /etc/nginx/sites-available/clippy
@@ -58,21 +120,71 @@ sudo ln -sf /etc/nginx/sites-available/clippy /etc/nginx/sites-enabled/clippy
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-Always run `nginx -t` **before** reloading. Build the file up in steps and test after each one.
+The first line copies your file into place, the second switches the site on (only needed once), the third checks the grammar and, only if it is fine, reloads Nginx. You should see:
+
+```text
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+```
+
+Then `curl http://clippy.test/healthz` answers `{"status":"ok","version":"instance-a",...}`. Step 1 works.
+
+Now do the remaining steps, one at a time, each at its `TODO` in the file, and run the loop after each:
 
 | Step | What it must do | Directive hints |
 |------|-----------------|-----------------|
-| 1 | Send `clippy.test` to one Clippy instance | `server`, `server_name`, `location /`, `proxy_pass` |
-| 2 | Tell the app who the real client is | `proxy_set_header Host`, `X-Real-IP`, `X-Forwarded-For` |
-| 3 | Balance over **both** instances | `upstream` block with two `server` lines |
-| 4 | Redirect `www.clippy.test` to `clippy.test` with a permanent redirect, keeping the path | a second `server` block, `return 301` |
-| 5 | Add `X-Content-Type-Options: nosniff` and `X-Frame-Options`, and hide the Nginx version | `add_header ... always`, `server_tokens off` |
+| 2 | Tell the app who the real client is | three `proxy_set_header` lines: `Host`, `X-Real-IP`, `X-Forwarded-For` |
+| 3 | Balance over **both** instances | an `upstream clippy_app { ... }` block with two `server` lines, and `proxy_pass http://clippy_app;` |
+| 4 | Redirect `www.clippy.test` to `clippy.test` with a permanent redirect, keeping the path | a second `server` block, `return 301 ...;` |
+| 5 | Add `X-Content-Type-Options: nosniff` and `X-Frame-Options`, and hide the Nginx version | `add_header ... always;` and `server_tokens off;` |
+
+<details>
+<summary>Show a hint for step 2</summary>
+
+Each line has the form `proxy_set_header NAME VALUE;`. Nginx has ready-made variables for the values: `$host` (the name the client asked for), `$remote_addr` (the client's IP) and `$proxy_add_x_forwarded_for` (the list of IPs the request went through).
+
+</details>
+
+<details>
+<summary>Show a hint for step 3</summary>
+
+An upstream block lists the servers behind one name:
+
+```nginx
+upstream NAME {
+    server 127.0.0.1:PORT;
+    server 127.0.0.1:OTHERPORT;
+}
+```
+
+</details>
+
+<details>
+<summary>Show a hint for step 4</summary>
+
+A server block that only redirects needs three lines inside: `listen 80;`, `server_name` with the www name, and `return 301 http://clippy.test$request_uri;` (`$request_uri` is the path and query the client asked for, so `/stats` stays `/stats`).
+
+</details>
 
 > **Predict** After step 3, you send 10 requests to `/healthz`. Which instance answers each? Write down the pattern you expect, then run:
-> `for i in $(seq 10); do curl -s http://clippy.test/healthz; echo; done`
-> Save the output for your submission. What is the default balancing method?
+>
+> ```bash
+> for i in $(seq 10); do curl -s http://clippy.test/healthz; echo; done
+> ```
+>
+> Save the output for your submission. What is the default balancing method? (You will see A and B take turns, roughly `a b a b`. Nginx runs several worker processes and each takes turns on its own, so the pattern is not always perfect.)
 
-> **Checkpoint** `curl -i http://www.clippy.test/stats` returns `301` with a `Location` header pointing at `http://clippy.test/stats`.
+> **Checkpoint** After step 4, `curl -i http://www.clippy.test/stats` starts with `HTTP/1.1 301 Moved Permanently` and has a `Location: http://clippy.test/stats` header.
+
+> **Stuck?**
+>
+> | You see | It means | Do this |
+> |---------|----------|---------|
+> | `nginx: [emerg] unexpected "}"` or `... directive "..." is not terminated by ";"` | a missing `;` on the line before | read the line number in the message, add the `;` |
+> | `nginx: [emerg] unknown directive "..."` | a typo in a directive name | compare it with the hint, letter by letter |
+> | `host not found in upstream "clippy_app"` | `proxy_pass` uses the upstream name but the `upstream` block is missing or named differently | the two names must be identical |
+> | your change does not show up | you edited `clippy.conf` but did not copy and reload | run the three-line loop again |
+> | `502 Bad Gateway` while both instances should be up | an instance is down | `sudo /var/lib/clippy-lab/instance.sh start a` (and `b`) |
 
 ---
 
@@ -84,21 +196,86 @@ There is a helper script: `sudo /var/lib/clippy-lab/instance.sh stop a` (and `st
 
 > **Predict** You stop instance A. What does a user see: an error on every second request, or nothing at all?
 
-Run the 10-request loop again. Look at the Nginx **error log** while it happens. Which directives let Nginx notice and skip the dead server (`max_fails`, `fail_timeout`, `proxy_next_upstream`)? Tune them. Start A again afterwards.
+```bash
+sudo /var/lib/clippy-lab/instance.sh stop a
+for i in $(seq 10); do curl -s -o /dev/null -w '%{http_code} ' http://clippy.test/healthz; done; echo
+```
+
+`-o /dev/null -w '%{http_code} '` throws the page away and prints only the status code. Look at the error log in your second terminal while it happens. You should find a line like this (copy it for your submission):
+
+```text
+[error] 12112#12112: *41 connect() failed (111: Connection refused) while connecting to upstream, client: 127.0.0.1, server: clippy.test, request: "GET /healthz HTTP/1.1", upstream: "http://127.0.0.1:8001/healthz", host: "clippy.test"
+```
+
+Which directives let Nginx notice and skip the dead server? Add them at the Part 3.1 `TODO`s: `max_fails` and `fail_timeout` go at the end of each `server` line in the upstream block (for example `server 127.0.0.1:8001 max_fails=1 fail_timeout=5s;`), and `proxy_next_upstream error timeout http_502;` in the `location`. Run the loop, then the 10 requests again: every answer should be `200`. Start A again afterwards: `sudo /var/lib/clippy-lab/instance.sh start a`.
 
 ### 3.2 Everything dies
 
-Stop **both** instances and call the site. You get Nginx's default `502 Bad Gateway`. That is what your customers would see on launch day.
+Stop **both** instances and call the site:
 
-Create a friendly page (for example `/var/www/clippy-errors/maintenance.html`, any HTML with a clear message of at least a sentence) and wire it with `error_page 502 503 504` and an `internal` location. Test again. Start both instances.
+```bash
+sudo /var/lib/clippy-lab/instance.sh stop a
+sudo /var/lib/clippy-lab/instance.sh stop b
+curl -i http://clippy.test/healthz
+```
+
+You get Nginx's default `502 Bad Gateway` page. That is what your customers would see on launch day. Make a friendlier one:
+
+```bash
+sudo mkdir -p /var/www/clippy-errors
+sudo nano /var/www/clippy-errors/maintenance.html
+```
+
+Write any HTML with a clear message of at least a sentence, for example `<html><body><h1>Clippy is taking a short break</h1><p>We are back in a minute. Your links are safe.</p></body></html>`. Save and quit.
+
+<details>
+<summary>Show a hint for wiring the page</summary>
+
+At the Part 3.2 `TODO` (inside the `server` block, outside the `location /` block):
+
+```nginx
+error_page 502 503 504 /maintenance.html;
+location = /maintenance.html {
+    root /var/www/clippy-errors;
+    internal;
+}
+```
+
+`internal` means nobody can open `/maintenance.html` directly: Nginx only uses it for errors.
+
+</details>
+
+Run the loop and call the site again: still a 502 status (that is honest), but with your page. Start both instances again.
 
 ### 3.3 The bot
 
-A scraper hammers the site. Add a rate limit: `limit_req_zone` (5 requests per second per client IP) and `limit_req` with a `burst` in the `location`. Make rejected requests return **429**. Then flood it yourself:
+A scraper hammers the site. Add a rate limit of **5 requests per second per client IP**, with a `burst`, and make rejected requests return **429** (Too Many Requests).
+
+<details>
+<summary>Show a hint for the rate limit</summary>
+
+Two parts. At the top of the file (outside every block), define a zone that counts requests per IP:
+
+```nginx
+limit_req_zone $binary_remote_addr zone=clippy:10m rate=5r/s;
+```
+
+Inside `location /`, apply it and choose the status code:
+
+```nginx
+limit_req zone=clippy burst=10 nodelay;
+limit_req_status 429;
+```
+
+</details>
+
+Run the loop, then flood it yourself (60 requests as fast as possible, counted by status code):
 
 ```bash
 for i in $(seq 60); do curl -s -o /dev/null -w '%{http_code}\n' http://clippy.test/healthz; done | sort | uniq -c
 ```
+
+You should see a mix: some `200`, most `429`.
 
 > **Think** What does `burst` do and what does `nodelay` change? Why is 429 more honest than 503 for a rate limit?
 
@@ -106,9 +283,16 @@ for i in $(seq 60); do curl -s -o /dev/null -w '%{http_code}\n' http://clippy.te
 
 ## Part 4 - Investigate with the logs
 
-1. In `access.log`, find your flood: how many 429 lines? What do the fields in each line mean (address, time, request, status, bytes, user agent)?
-2. In `error.log`, find the exact line that appeared when instance A died. Copy it for your submission.
-3. Count requests by status code from the log with `awk '{print $9}' /var/log/nginx/access.log | sort | uniq -c`.
+1. Look at the last lines of the access log: `tail -5 /var/log/nginx/access.log`. A line looks like this:
+
+```text
+127.0.0.1 - - [30/Nov/2026:08:27:06 +0000] "GET /healthz HTTP/1.1" 429 162 "-" "curl/8.5.0"
+```
+
+Name each field: client address, time, request, status, size in bytes, referrer, user agent. How many 429 lines does your flood have?
+
+2. In `error.log`, find the exact line that appeared when instance A died (`grep "connect() failed" /var/log/nginx/error.log | head -1`). Copy it for your submission.
+3. Count requests by status code: `awk '{print $9}' /var/log/nginx/access.log | sort | uniq -c`. (`$9` is the ninth field of each line, the status.)
 
 ---
 
@@ -118,7 +302,7 @@ for i in $(seq 60); do curl -s -o /dev/null -w '%{http_code}\n' http://clippy.te
 sudo ./verify.sh
 ```
 
-It stops your backends and floods your site on purpose to test the promises, then restores everything.
+It stops your backends and floods your site on purpose to test the promises, then restores everything. Each line starts with `PASS` or `FAIL` and says what must be true, for example `FAIL  security headers: nosniff and X-Frame-Options`. Keep going until it ends with **ALL CHECKS PASSED (12/12)**.
 
 ---
 
