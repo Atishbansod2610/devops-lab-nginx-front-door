@@ -34,7 +34,7 @@ Answer in your own words. Where a question asks for output, paste it in a code b
 
 <!-- replace this line with your answer -->
 
-### Q5. What is the difference between a forward proxy and a reverse proxy? Where does TLS termination usually happen and why?
+### Q5. What is the difference between a forward proxy and a reverse proxy? Where does TLS termination (decrypting HTTPS) usually happen and why? (Look both up: the Nginx lesson of today is a good start.)
 
 **Your answer:**
 

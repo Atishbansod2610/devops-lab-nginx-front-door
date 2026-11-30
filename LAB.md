@@ -6,10 +6,11 @@
 
 | Quest | Reward |
 |-------|--------|
-| Serve Clippy on port 80 | users stop typing `:8001` |
-| One clean domain | `www.clippy.test` leads somewhere |
-| `www` redirects to it | one address, not two |
+| Serve Clippy on port 80 at `clippy.test` | users stop typing `:8001` |
+| Tell the app who the real client is | its logs show real addresses, not the proxy |
 | Two app servers | one can die and nobody notices |
+| `www.clippy.test` redirects to `clippy.test` | one address, not two |
+| Security headers, version hidden | less for an attacker to learn |
 | A friendly page if both die | no raw error |
 | A bot-stopper | a rate limit, so a bot cannot flatten you |
 
@@ -345,7 +346,7 @@ Answer the questions in `SUBMISSION.md` in **your fork** (paste output in code b
 2. You stopped one instance. Paste what the client saw and what the Nginx error log said. Which Nginx directives made failover possible?
 3. You stopped both instances. What does the user see now, and why is a custom error page better than the default 502?
 4. Explain what `limit_req` did when you flooded the site. Why is the status code 429 better than 503 here?
-5. What is the difference between a forward proxy and a reverse proxy? Where does TLS termination usually happen and why?
+5. What is the difference between a forward proxy and a reverse proxy? Where does TLS termination (decrypting HTTPS) usually happen and why? (Look both up: the Nginx lesson of today is a good start.)
 6. Paste the output of `sudo ./verify.sh`. It must end with **ALL CHECKS PASSED**.
 7. **Tear down.** Paste the output of `sudo ./verify-teardown.sh`. It must end with **TEARDOWN VERIFIED**.
 <!-- submission:end -->
