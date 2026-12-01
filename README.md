@@ -333,7 +333,7 @@ Name each field: client address, time, request, status, size in bytes, referrer,
 
 ## Part 5 - Prove it
 
-<p align="center"><img src="assets/gifs/verify.gif?v=71cbc1e7" width="640" alt="Terminal recording: verify.sh ending with ALL CHECKS PASSED"></p>
+<p align="center"><img src="assets/gifs/verify.gif?v=f65edeff" width="640" alt="Terminal recording: verify.sh ending with ALL CHECKS PASSED"></p>
 
 ```bash
 sudo ./verify.sh
