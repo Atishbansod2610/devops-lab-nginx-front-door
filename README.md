@@ -20,23 +20,17 @@
 
 <p align="center"><img src="assets/divider.svg" alt="" width="100%"></p>
 
+**In short:** two copies of the Clippy app run on your machine. You put Nginx in front of them, so users reach one address while Nginx spreads the requests and hides a dead copy. Then you break things on purpose and watch what users see.
+
+| You start with | You finish with |
+|----------------|-----------------|
+| two Clippy instances on ports 8001 and 8002, and a `clippy.conf` with step 1 done | Nginx serving `clippy.test` on port 80, a working redirect and security headers, users unaffected when one instance dies, and a green `verify.sh` |
+
 ## 🎬 The situation
 
 <p align="center"><img src="assets/gifs/situation.gif?v=2c3e2693" width="300" alt="Requests balanced across two servers, one going down"></p>
 
-**Mission board - Launch Monday**
-
-| Quest | Reward |
-|-------|--------|
-| Serve Clippy on port 80 at `clippy.test` | users stop typing `:8001` |
-| Tell the app who the real client is | its logs show real addresses, not the proxy |
-| Two app servers | one can die and nobody notices |
-| `www.clippy.test` redirects to `clippy.test` | one address, not two |
-| Security headers, version hidden | less for an attacker to learn |
-| A friendly page if both die | no raw error |
-| A bot-stopper | a rate limit, so a bot cannot flatten you |
-
-Marketing launches Clippy on Monday with a campaign that will send real traffic. You will build the front door with Nginx, then test every promise by breaking things on purpose. A quest only counts if you can show it holds.
+Marketing launches Clippy on Monday, and real traffic is coming. Today users must type a port number, and if the one server dies, the links die. You build the front door with **Nginx**, and a promise only counts if you can show it holds.
 
 > [!IMPORTANT]
 > **Your mission**
@@ -137,7 +131,7 @@ sudo tail -f /var/log/nginx/access.log /var/log/nginx/error.log
 
 ## Part 2 - Build the front door
 
-Open `clippy.conf` (in this repo) in your editor and read it: the comments explain every line. **Step 1 is already done**: it sends every request for `clippy.test` to instance A.
+Open `clippy.conf` (in this repo) with `nano clippy.conf` (`Ctrl+O`, `Enter` saves, `Ctrl+X` closes) and read it: the comments explain every line. **Step 1 is already done**: it sends every request for `clippy.test` to instance A.
 
 **Install and test it.** This is your loop for the whole lab. Run it after every change:
 
