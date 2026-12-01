@@ -185,7 +185,7 @@ A server block that only redirects needs three lines inside: `listen 80;`, `serv
 > | `nginx: [emerg] unknown directive "..."` | a typo in a directive name | compare it with the hint, letter by letter |
 > | `host not found in upstream "clippy_app"` | `proxy_pass` uses the upstream name but the `upstream` block is missing or named differently | the two names must be identical |
 > | your change does not show up | you edited `clippy.conf` but did not copy and reload | run the three-line loop again |
-> | `502 Bad Gateway` while both instances should be up | an instance is down | `sudo /var/lib/clippy-lab/instance.sh start a` (and `b`) |
+> | `502 Bad Gateway` while both instances should be up | an instance is down | `sudo /var/lib/clippy-nginx/instance.sh start a` (and `b`) |
 
 ---
 
@@ -196,12 +196,12 @@ A server block that only redirects needs three lines inside: `listen 80;`, `serv
 
 ### 3.1 One server dies
 
-There is a helper script: `sudo /var/lib/clippy-lab/instance.sh stop a` (and `start a`).
+There is a helper script: `sudo /var/lib/clippy-nginx/instance.sh stop a` (and `start a`).
 
 > **Predict** You stop instance A. What does a user see: an error on every second request, or nothing at all?
 
 ```bash
-sudo /var/lib/clippy-lab/instance.sh stop a
+sudo /var/lib/clippy-nginx/instance.sh stop a
 for i in $(seq 10); do curl -s -o /dev/null -w '%{http_code} ' http://clippy.test/healthz; done; echo
 ```
 
@@ -211,15 +211,15 @@ for i in $(seq 10); do curl -s -o /dev/null -w '%{http_code} ' http://clippy.tes
 [error] 12112#12112: *41 connect() failed (111: Connection refused) while connecting to upstream, client: 127.0.0.1, server: clippy.test, request: "GET /healthz HTTP/1.1", upstream: "http://127.0.0.1:8001/healthz", host: "clippy.test"
 ```
 
-Which directives let Nginx notice and skip the dead server? Add them at the Part 3.1 `TODO`s: `max_fails` and `fail_timeout` go at the end of each `server` line in the upstream block (for example `server 127.0.0.1:8001 max_fails=1 fail_timeout=5s;`), and `proxy_next_upstream error timeout http_502;` in the `location`. Run the loop, then the 10 requests again: every answer should be `200`. Start A again afterwards: `sudo /var/lib/clippy-lab/instance.sh start a`.
+Which directives let Nginx notice and skip the dead server? Add them at the Part 3.1 `TODO`s: `max_fails` and `fail_timeout` go at the end of each `server` line in the upstream block (for example `server 127.0.0.1:8001 max_fails=1 fail_timeout=5s;`), and `proxy_next_upstream error timeout http_502;` in the `location`. Run the loop, then the 10 requests again: every answer should be `200`. Start A again afterwards: `sudo /var/lib/clippy-nginx/instance.sh start a`.
 
 ### 3.2 (optional) Everything dies
 
 Stop **both** instances and call the site:
 
 ```bash
-sudo /var/lib/clippy-lab/instance.sh stop a
-sudo /var/lib/clippy-lab/instance.sh stop b
+sudo /var/lib/clippy-nginx/instance.sh stop a
+sudo /var/lib/clippy-nginx/instance.sh stop b
 curl -i http://clippy.test/healthz
 ```
 

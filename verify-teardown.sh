@@ -15,9 +15,9 @@ check "your site is not enabled in Nginx" bash -c "[ -z \"\$(ls /etc/nginx/sites
 check "your site file is removed from sites-available" bash -c "[ -z \"\$(ls /etc/nginx/sites-available 2>/dev/null | grep -i clippy)\" ]"
 check "no uvicorn instances are running" no_proc 'uvicorn api.main:app'
 check "ports 8001 and 8002 are free" bash -c "! ss -ltn | grep -qE ':(8001|8002)\\b'"
-check "no clippy.test names in /etc/hosts" bash -c "! grep -q clippy.test /etc/hosts"
+check "no clippy.test / www.clippy.test in /etc/hosts" bash -c "! grep -qE '(^|[[:space:]])(www\.)?clippy\.test([[:space:]]|$)' /etc/hosts"
 check "/var/www/clippy-errors is gone" no_path /var/www/clippy-errors
-check "/var/lib/clippy-lab is gone" no_path /var/lib/clippy-lab
+check "/var/lib/clippy-nginx is gone" no_path /var/lib/clippy-nginx
 check "user clippy is gone" no_user clippy
 check "/opt/clippy is gone" no_path /opt/clippy
 

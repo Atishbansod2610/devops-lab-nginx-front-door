@@ -3,8 +3,8 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 [ "$(id -u)" -eq 0 ] || { echo "Run with sudo:  sudo ./verify.sh" >&2; exit 1; }
-[ -x /var/lib/clippy-lab/instance.sh ] || { echo "Run sudo ./setup.sh first"; exit 1; }
-I=/var/lib/clippy-lab/instance.sh
+[ -x /var/lib/clippy-nginx/instance.sh ] || { echo "Run sudo ./setup.sh first"; exit 1; }
+I=/var/lib/clippy-nginx/instance.sh
 pass=0; failn=0
 check() { local d="$1"; shift; if "$@" >/dev/null 2>&1; then echo "PASS  $d"; pass=$((pass+1)); else echo "FAIL  $d"; failn=$((failn+1)); fi; }
 code() { curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$@"; }

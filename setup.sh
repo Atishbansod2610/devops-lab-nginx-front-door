@@ -12,20 +12,20 @@ if [ ! -d /opt/clippy/.git ]; then rm -rf /opt/clippy; git clone -q https://gith
 if [ ! -x /opt/clippy/venv/bin/uvicorn ]; then python3 -m venv /opt/clippy/venv; /opt/clippy/venv/bin/pip install -q -r /opt/clippy/requirements.txt; fi
 chmod -R a+rX /opt/clippy
 
-mkdir -p /var/lib/clippy-lab
-cat > /var/lib/clippy-lab/instance.sh <<'S'
+mkdir -p /var/lib/clippy-nginx
+cat > /var/lib/clippy-nginx/instance.sh <<'S'
 #!/usr/bin/env bash
 # usage: instance.sh start|stop a|b
 port=$([ "$2" = a ] && echo 8001 || echo 8002)
-pidf=/var/lib/clippy-lab/$2.pid
+pidf=/var/lib/clippy-nginx/$2.pid
 case "$1" in
-  start) cd /opt/clippy; APP_VERSION="instance-$2" setsid nohup sudo -u clippy -E env APP_VERSION="instance-$2" /opt/clippy/venv/bin/uvicorn api.main:app --host 127.0.0.1 --port $port >/var/lib/clippy-lab/$2.log 2>&1 & ;;
+  start) cd /opt/clippy; APP_VERSION="instance-$2" setsid nohup sudo -u clippy -E env APP_VERSION="instance-$2" /opt/clippy/venv/bin/uvicorn api.main:app --host 127.0.0.1 --port $port >/var/lib/clippy-nginx/$2.log 2>&1 & ;;
   stop) pkill -f "uvicorn api.main:app --host 127.0.0.1 --port $port" || true ;;
 esac
 S
-chmod +x /var/lib/clippy-lab/instance.sh
-/var/lib/clippy-lab/instance.sh start a; /var/lib/clippy-lab/instance.sh start b
-grep -q clippy.test /etc/hosts || echo "127.0.0.1 clippy.test www.clippy.test" >> /etc/hosts
+chmod +x /var/lib/clippy-nginx/instance.sh
+/var/lib/clippy-nginx/instance.sh start a; /var/lib/clippy-nginx/instance.sh start b
+grep -q "# clippy-nginx" /etc/hosts || echo "127.0.0.1 clippy.test www.clippy.test # clippy-nginx" >> /etc/hosts
 rm -f /etc/nginx/sites-enabled/default; systemctl reload nginx 2>/dev/null || nginx -s reload 2>/dev/null || true
 sleep 3
 echo "Instance A: $(curl -s localhost:8001/healthz)"
