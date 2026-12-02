@@ -187,6 +187,13 @@ A server block that only redirects needs three lines inside: `listen 80;`, `serv
 
 </details>
 
+<details>
+<summary>Show a hint for step 5</summary>
+
+`server_tokens off;` goes directly inside the `server` block (it stops Nginx from announcing its version in the `Server:` header and on error pages). The headers have the form `add_header NAME "VALUE" always;`, for example `add_header X-Content-Type-Options "nosniff" always;` and `add_header X-Frame-Options "DENY" always;`. `always` makes Nginx add the header on error pages too. Check with `curl -i http://clippy.test/healthz`: the headers appear in the answer, and `Server: nginx` has no version number.
+
+</details>
+
 > [!NOTE]
 > **Predict** After step 3, you send 10 requests to `/healthz`. Which instance answers each? Write down the pattern you expect, then run:
 >
