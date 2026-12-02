@@ -2,7 +2,7 @@
 
 | | |
 |-|-|
-| **Time** | 90 min |
+| **Time** | 75 min |
 | **Cost** | free |
 | **You need** | Your Ubuntu environment (WSL or OrbStack machine) with sudo |
 
@@ -39,7 +39,7 @@ Marketing launches Clippy on Monday, and real traffic is coming. Today users mus
 > - Break the backends on purpose and watch what users see
 > - Read the logs like an operator
 
-**Time:** 90 min | **Cost:** free | **You need:** your Ubuntu environment with `sudo`. `sudo ./teardown.sh` removes the lab.
+**Time:** 75 min | **Cost:** free | **You need:** your Ubuntu environment with `sudo`. `sudo ./teardown.sh` removes the lab.
 
 > [!NOTE]
 > **New to web servers?** You will build one configuration file, `clippy.conf`, in small steps. Step 1 is already done in the file as a working example, and every other step has its place marked with a `TODO` comment. After each step you install the file, test it, and watch the result with `curl`. Hints are hidden behind "Show a hint"; open them when you are stuck.
